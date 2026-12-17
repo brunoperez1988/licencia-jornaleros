@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Licencia de jornaleros</title>
+<meta name="claude:search" content="Calculadora de días de licencia para jornaleros. Se carga el PDF del histórico de liquidaciones, la página suma las horas trabajadas, las convierte en jornales y devuelve los días de licencia generados. Todo se calcula en el navegador y las consultas guardadas quedan en un registro local de cada navegador, con búsqueda, importación y descarga en Excel. También se la puede llamar agente de licencias.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f3f5f7;--card:#fff;--ink:#14232b;--mut:#5a6b74;--acc:#0b6e6e;--accbg:#e2f1f1;--line:#d6dde2;--warn:#8a5a00;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a1f;--card:#16252c;--ink:#e6eef1;--mut:#9bb0ba;--acc:#4fc3c3;--accbg:#173a3d;--line:#29404a;--warn:#e8b34a}}
+:root[data-theme="dark"]{--bg:#0f1a1f;--card:#16252c;--ink:#e6eef1;--mut:#9bb0ba;--acc:#4fc3c3;--accbg:#173a3d;--line:#29404a;--warn:#e8b34a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:1.6rem;font-weight:800;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--mut);margin:0 0 22px;max-width:60ch}
+.drop{display:block;border:2px dashed var(--line);border-radius:10px;background:var(--card);padding:28px 18px;text-align:center;cursor:pointer}
+.drop:hover,.drop:focus-within,.drop.on{border-color:var(--acc)}
+.drop b{display:block;font-size:1.05rem}
+.drop span{color:var(--mut);font-size:.9rem}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.res{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin-top:18px}
+.who{font-weight:600;margin:0}
+.fecha{color:var(--mut);font-size:.9rem;margin:0 0 14px}
+.big{display:flex;align-items:baseline;gap:10px;margin:6px 0 2px}
+.big strong{font-size:4.2rem;line-height:1;font-weight:800;color:var(--acc);font-variant-numeric:tabular-nums}
+.big span{font-size:1.1rem;font-weight:600}
+.calc{color:var(--mut);margin:0 0 16px}
+table{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 4px;border-top:1px solid var(--line)}
+th{font-weight:600;color:var(--mut);border-top:0}
+td:last-child,th:last-child{text-align:right}
+.wrap{overflow-x:auto}
+.aviso{background:var(--accbg);border-radius:8px;padding:10px 12px;margin-top:12px;font-size:.92rem}
+.aviso.w{color:var(--warn)}
+details{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+summary{cursor:pointer;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px}
+label.f{display:flex;flex-direction:column;font-size:.85rem;color:var(--mut);gap:4px}
+label.f input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+.priv{color:var(--mut);font-size:.85rem;margin-top:22px}
+.err{color:var(--warn);margin-top:14px}
+h2{font-size:1.15rem;margin:0 0 2px}
+.anio{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+.anio h3{margin:0;font-size:1.05rem}
+.jor{margin:0 0 4px;font-size:1.1rem}
+.btn{font:inherit;font-weight:600;color:var(--card);background:var(--acc);border:0;border-radius:8px;padding:9px 14px;cursor:pointer;margin-top:14px}
+.btn:disabled{opacity:.6;cursor:default}
+.del{font:inherit;font-size:.85rem;color:var(--warn);background:none;border:1px solid var(--line);border-radius:6px;padding:3px 9px;cursor:pointer;white-space:nowrap}
+.del:disabled{opacity:.6;cursor:default}
+.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.barra{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 12px}
+.barra input{flex:1;min-width:180px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.barra .btn{margin:0}
+.btn.peligro{background:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+<h1>Licencia de jornaleros</h1>
+<p class="sub">Cargá el PDF del histórico de liquidaciones y obtené los días de licencia generados hasta la última liquidación del archivo.</p>
+ 
+<label class="drop" id="drop">
+<input type="file" id="file" accept="application/pdf" multiple>
+<b>Elegí uno o varios PDF, o arrastralos acá</b>
+<span>Reporte de liquidación por funcionario (histórico)</span>
+</label>
+<div id="out"></div>
+ 
+<section class="res" id="reg" hidden>
+<h2>Registro de consultas</h2>
+<p class="fecha" id="regn"></p>
+<div class="barra"><input id="q" type="search" placeholder="Buscar por número o nombre" aria-label="Buscar en el registro"><button class="btn" id="xls" type="button">Descargar Excel</button><button class="btn" id="impb" type="button">Importar Excel</button><input type="file" id="imp" accept=".xlsx" hidden><button class="btn peligro" id="delsel" type="button" hidden></button></div>
+<p class="err" id="regmsg"></p>
+<div class="wrap"><table><thead><tr><th><input type="checkbox" id="selall" aria-label="Seleccionar todos los que se ven"></th><th>N° Fun</th><th>Nombre</th><th>Año</th><th>Días</th><th>Horas</th><th>Hs/jornal</th><th>Jornales</th><th>Hasta</th><th>Consultado</th><th></th></tr></thead><tbody id="regb"></tbody></table></div>
+<p class="priv">Cada funcionario se guarda una sola vez por año: si lo volvés a guardar, se reemplaza con la última consulta. Este registro se guarda solo en este navegador de esta computadora. Para juntar los de varias personas, cada una descarga su Excel y se lo pasa a quien lo importa con “Importar Excel”.</p>
+</section>
+ 
+<details>
+<summary>Parámetros del cálculo</summary>
+<div class="grid">
+<label class="f">Horas por jornal (por defecto)<input id="hj" type="number" step="any" value="8"></label>
+<label class="f">Días por jornal trabajado<input id="coef" type="number" step="any" value="0.066"></label>
+<label class="f">Tope de días<input id="tope" type="number" step="any" value="20"></label>
+<label class="f">Códigos de concepto que suman horas<input id="cods" type="text" value="30, 454, 455"></label>
+<label class="f">Horas a sumar a mano (último año)<input id="man" type="number" step="any" value="0"></label>
+</div>
+<p class="priv">Los días se calculan como el 6,6 % de los jornales, con tope de 20 y redondeo hacia arriba, igual que en el Excel actual.</p>
+</details>
+ 
+<p class="priv">El PDF se lee en tu navegador y no se sube a ningún servidor. Solo se guardan en el registro los resultados que vos elijas guardar. Hace falta conexión a internet para abrir la página.</p>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+let personas=null,calc=[],db=null,regDocs=[],hjPor={},sel=new Set();
+const fmt=(n,d=2)=>n.toLocaleString('es-UY',{maximumFractionDigits:d});
+ 
+async function leerLineas(file){
+  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+  const lineas=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    const tc=await (await pdf.getPage(p)).getTextContent();
+    const it=tc.items.filter(i=>i.str.trim()).map(i=>({x:i.transform[4],y:i.transform[5],s:i.str}))
+      .sort((a,b)=>b.y-a.y||a.x-b.x);
+    let fila=[],y0=null;
+    const cerrar=()=>{if(fila.length)lineas.push(fila.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' '));fila=[]};
+    for(const i of it){ if(y0!==null&&Math.abs(i.y-y0)>3)cerrar(); if(!fila.length)y0=i.y; fila.push(i); }
+    cerrar();
+  }
+  return lineas;
+}
+function concepto(l){
+  const t=l.replace(/\$/g,' ').trim().split(/\s+/);
+  if(!/^[HD]$/.test(t[0])||!/^\d+$/.test(t[1]))return null;
+  const num=/^-?[\d,]*\.\d+$/,n=[];let e=t.length;
+  while(e>2&&num.test(t[e-1])){n.unshift(parseFloat(t[e-1].replace(/,/g,'')));e--;}
+  if(!n.length)return null;
+  return{cod:+t[1],nombre:t.slice(2,e).join(' '),cant:n.length>=3?n[n.length-3]:0};
+}
+// Horas de un PDF, separadas por funcionario, año, fecha de liquidación y código.
+function analizar(lineas){
+  const res=new Map();let cur=null,fecha=null,totales=false;
+  for(const l of lineas){
+    const h=l.match(/^Func\.?\s*:\s*(\d+)\s+(.+?)(?:\s+Depto|$)/i);
+    if(h){
+      // Si el encabezado se repite en otra página, sigue el mismo funcionario y la misma liquidación.
+      if(cur&&cur.id===h[1])continue;
+      cur=res.get(h[1]);
+      if(!cur){cur={id:h[1],nombre:h[2].trim(),anios:{}};res.set(cur.id,cur);}
+      fecha=null;totales=false;continue;
+    }
+    if(/^Total para el/i.test(l)){totales=true;continue;}
+    const m=l.match(/^Liquidaci[oó]n:\s*(\d{2})\/(\d{2})\/(\d{4})/);
+    if(m){
+      totales=false;fecha=m[3]+'-'+m[2]+'-'+m[1];
+      if(cur){const A=cur.anios[+m[3]]=cur.anios[+m[3]]||{liq:{}};A.liq[fecha]=A.liq[fecha]||{};}
+      continue;
+    }
+    if(!cur||!fecha||totales)continue;
+    const c=concepto(l);
+    if(c&&c.cant){const Q=cur.anios[+fecha.slice(0,4)].liq[fecha];const L=Q[c.cod]=Q[c.cod]||{cod:c.cod,nombre:c.nombre,cant:0};L.cant+=c.cant;}
+  }
+  return [...res.values()];
+}
+// Junta varios PDF: suma las liquidaciones distintas y cuenta una sola vez las que se repiten (misma fecha).
+function unir(porArchivo){
+  const m=new Map();
+  for(const lista of porArchivo)for(const p of lista){
+    let e=m.get(p.id);
+    if(!e){e={id:p.id,nombre:p.nombre,anios:{}};m.set(p.id,e);}
+    for(const a in p.anios){
+      const A=e.anios[a]=e.anios[a]||{liq:{},rep:new Set(),dif:new Map()};
+      for(const f in p.anios[a].liq){
+        const nuevo=p.anios[a].liq[f],ya=A.liq[f];
+        if(!ya){A.liq[f]=nuevo;continue;}
+        A.rep.add(f);
+        for(const c of new Set([...Object.keys(ya),...Object.keys(nuevo)])){
+          const x=ya[c],y=nuevo[c];
+          if(Math.abs((x?x.cant:0)-(y?y.cant:0))>0.005){if(!A.dif.has(f))A.dif.set(f,new Set());A.dif.get(f).add(+c);}
+          if(!x||(y&&y.cant>x.cant))ya[c]=y;
+        }
+      }
+    }
+  }
+  for(const p of m.values())for(const A of Object.values(p.anios)){
+    A.hasta=Object.keys(A.liq).sort().pop()||'';A.lineas={};
+    for(const Q of Object.values(A.liq))for(const c of Object.values(Q)){const L=A.lineas[c.cod]=A.lineas[c.cod]||{cod:c.cod,nombre:c.nombre,cant:0};L.cant+=c.cant;}
+  }
+  return [...m.values()];
+}
+const hoy=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());};
+function calcular(){
+  if(!personas)return;
+  const hjG=+$('#hj').value||8,coef=+$('#coef').value,tope=+$('#tope').value,man=+$('#man').value||0;
+  const cods=$('#cods').value.split(/[,\s]+/).filter(Boolean).map(Number);
+  const out=$('#out');
+  if(!personas.length){out.innerHTML='<p class="err">No encontré liquidaciones por funcionario en este PDF. Revisá que sea el reporte de liquidación por funcionario del histórico.</p>';return;}
+  calc=[];
+  const dmy=s=>s?s.split('-').reverse().join('/'):'—';
+  out.innerHTML=personas.map(p=>{
+    const hj=hjPor[p.id]>0?hjPor[p.id]:hjG;
+    const anios=Object.keys(p.anios).sort().filter(a=>Object.values(p.anios[a].lineas).some(c=>cods.includes(c.cod)));
+    const bloques=anios.map((a,k)=>{
+      const A=p.anios[a],f=Object.values(A.lineas).filter(c=>cods.includes(c.cod)).sort((x,y)=>x.cod-y.cod);
+      const mano=k===anios.length-1?man:0;
+      const horas=f.reduce((t,c)=>t+c.cant,0)+mano;
+      const jor=horas/hj,raw=jor*coef,dias=Math.ceil(Math.min(raw,tope)-1e-9);
+      const ix=calc.push({id:p.id,nombre:p.nombre,anio:+a,hsJornal:hj,horas:+horas.toFixed(2),jornales:+jor.toFixed(2),dias,hasta:A.hasta,guardado:hoy()})-1;
+      const dif=[...A.dif].filter(([,cs])=>[...cs].some(c=>cods.includes(c))).map(([d])=>d).sort(),rep=[...A.rep].filter(d=>!dif.includes(d)).sort();
+      const avisos=(rep.length?`<div class="aviso">Liquidaciones repetidas en más de un PDF, contadas una sola vez: ${rep.map(dmy).join(', ')}.</div>`:'')+(dif.length?`<div class="aviso w">Estas liquidaciones aparecen en más de un PDF con horas distintas: ${dif.map(dmy).join(', ')}. Se tomó la cantidad mayor de cada concepto; revisalas.</div>`:'');
+      const filas=f.map(c=>`<tr><td>${c.cod}</td><td>${esc(c.nombre)}</td><td>${fmt(c.cant)}</td></tr>`).join('')+(mano?`<tr><td></td><td>Horas a mano</td><td>${fmt(mano)}</td></tr>`:'');
+      return `<div class="anio"><h3>Licencia ${a}</h3><p class="fecha">Liquidaciones hasta el ${dmy(A.hasta)}</p>
+      <div class="big"><strong>${dias}</strong><span>días de licencia</span></div>
+      <p class="jor"><b>${fmt(jor)}</b> jornales trabajados</p>
+      <p class="calc">${fmt(horas)} horas ÷ ${fmt(hj)} = ${fmt(jor)} jornales × ${fmt(coef,4)} = ${fmt(raw)} días</p>
+      <div class="wrap"><table><tr><th>Código</th><th>Concepto</th><th>Horas</th></tr>${filas}<tr><td></td><td><b>Total</b></td><td><b>${fmt(horas)}</b></td></tr></table></div>${raw>tope?'<div class="aviso">Se alcanzó el tope de '+fmt(tope,0)+' días.</div>':''}${avisos}
+      ${db?`<button class="btn" type="button" data-i="${ix}">Guardar ${a} en el registro</button>`:''}</div>`;
+    }).join('');
+    return `<section class="res"><p class="who">${esc(p.id)} · ${esc(p.nombre)}</p>
+    <label class="f" style="max-width:260px;margin:8px 0 4px">Horas por jornal de este funcionario<input class="hjin" type="number" step="any" min="1" value="${hj}" data-id="${esc(p.id)}"></label>
+    ${bloques||'<div class="aviso w">No hay horas con esos códigos en las liquidaciones. Revisá los códigos en los parámetros.</div>'}</section>`;
+  }).join('');
+  if(db&&calc.length>1)out.insertAdjacentHTML('afterbegin','<button class="btn" type="button" id="todos">Guardar los '+calc.length+' resultados en el registro</button>');
+}
+async function cargar(files){
+  files=[...(files||[])].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');
+  if(!files.length)return;
+  $('#out').innerHTML='<p class="sub">Leyendo el PDF…</p>';
+  try{const partes=[];for(const f of files)partes.push(analizar(await leerLineas(f)));personas=unir(partes);calcular();}
+  catch(e){personas=null;$('#out').innerHTML='<p class="err">No pude leer el archivo. Probá con el PDF original del sistema de sueldos, no con una foto o un escaneo.</p>';}
+}
+$('#file').addEventListener('change',e=>cargar(e.target.files));
+const d=$('#drop');
+['dragover','dragenter'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.add('on')}));
+['dragleave','drop'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.remove('on')}));
+d.addEventListener('drop',e=>cargar(e.dataTransfer.files));
+document.querySelectorAll('details input').forEach(i=>i.addEventListener('input',calcular));
+ 
+const clave=r=>String(r.id).replace(/[^\w-]/g,'')+(r.anio?'-'+r.anio:'');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function pintarReg(){
+  sel.forEach(id=>{if(!regDocs.some(r=>clave(r)===id))sel.delete(id);});
+  const q=$('#q').value.trim().toLowerCase();
+  const f=regDocs.filter(r=>!q||String(r.id).includes(q)||String(r.nombre).toLowerCase().includes(q));
+  const nf=new Set(regDocs.map(r=>String(r.id))).size,nr=regDocs.length;
+  $('#regn').textContent=nr?nf+(nf===1?' funcionario':' funcionarios')+' · '+nr+(nr===1?' registro guardado':' registros guardados'):'';
+  $('#regb').innerHTML=f.length?f.map(r=>`<tr><td><input type="checkbox" class="sel" data-id="${esc(clave(r))}" ${sel.has(clave(r))?'checked':''} aria-label="Seleccionar"></td><td>${esc(r.id)}</td><td>${esc(r.nombre)}</td><td>${esc(r.anio||'—')}</td><td><b>${esc(r.dias)}</b></td><td>${fmt(+r.horas||0)}</td><td>${r.hsJornal?fmt(+r.hsJornal):'—'}</td><td>${fmt(+r.jornales||0)}</td><td>${esc(r.hasta||'')}</td><td>${esc(r.guardado||'')}</td><td><button class="del" type="button" data-del="${esc(clave(r))}">Borrar</button></td></tr>`).join(''):'<tr><td colspan="11">Todavía no hay consultas guardadas.</td></tr>';
+  actualizarSel();
+}
+$('#q').addEventListener('input',pintarReg);
+function actualizarSel(){
+  const b=$('#delsel');
+  b.hidden=!sel.size;
+  b.textContent='Borrar seleccionados ('+sel.size+')';
+  delete b.dataset.ok;
+  const vis=[...document.querySelectorAll('#regb .sel')];
+  $('#selall').checked=vis.length>0&&vis.every(c=>c.checked);
+}
+$('#regb').addEventListener('change',e=>{
+  const c=e.target.closest('.sel');
+  if(!c)return;
+  if(c.checked)sel.add(c.dataset.id);else sel.delete(c.dataset.id);
+  actualizarSel();
+});
+$('#selall').addEventListener('change',e=>{
+  document.querySelectorAll('#regb .sel').forEach(c=>{c.checked=e.target.checked;if(c.checked)sel.add(c.dataset.id);else sel.delete(c.dataset.id);});
+  actualizarSel();
+});
+$('#delsel').addEventListener('click',async()=>{
+  const b=$('#delsel');
+  if(!db||!sel.size)return;
+  if(!b.dataset.ok){
+    b.dataset.ok='1';b.textContent='¿Seguro? Borrar '+sel.size+' registros';
+    setTimeout(()=>{if(b.dataset.ok&&!b.disabled)actualizarSel();},4000);
+    return;
+  }
+  b.disabled=true;
+  try{await Promise.all([...sel].map(id=>db.doc('licencias/'+id.replace(/[^\w-]/g,'')).delete()));sel.clear();}
+  catch(err){b.disabled=false;actualizarSel();b.textContent='No se pudieron borrar todos. Probar de nuevo';return;}
+  b.disabled=false;
+  actualizarSel();
+});
+$('#regb').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-del]');
+  if(!b||!db)return;
+  if(!b.dataset.ok){
+    b.dataset.ok='1';b.textContent='¿Seguro? Tocar de nuevo';
+    setTimeout(()=>{if(b.isConnected&&!b.disabled){delete b.dataset.ok;b.textContent='Borrar';}},4000);
+    return;
+  }
+  b.disabled=true;
+  try{await db.doc('licencias/'+String(b.dataset.del).replace(/[^\w-]/g,'')).delete();}
+  catch(err){b.disabled=false;b.textContent='No se pudo borrar';}
+});
+$('#out').addEventListener('change',e=>{
+  const i=e.target.closest('.hjin');
+  if(!i)return;
+  const v=parseFloat(i.value);
+  if(v>0)hjPor[i.dataset.id]=v;else delete hjPor[i.dataset.id];
+  calcular();
+});
+$('#out').addEventListener('click',async e=>{
+  const b=e.target.closest('#todos');
+  if(!b||!db)return;
+  b.disabled=true;
+  try{
+    await Promise.all(calc.filter(r=>r&&r.horas>0).map(r=>db.doc('licencias/'+clave(r)).set(r)));
+    b.textContent='Guardados en el registro';
+    document.querySelectorAll('button[data-i]').forEach(x=>{x.disabled=true;x.textContent='Guardado en el registro';});
+  }catch(err){b.disabled=false;b.textContent='No se pudieron guardar todos. Probar de nuevo';}
+});
+$('#out').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-i]');
+  const r=b&&calc[+b.dataset.i];
+  if(!r||!db)return;
+  b.disabled=true;
+  try{await db.doc('licencias/'+clave(r)).set(r);b.textContent='Guardado en el registro';}
+  catch(err){b.disabled=false;b.textContent='No se pudo guardar. Probar de nuevo';}
+});
+$('#xls').addEventListener('click',async()=>{
+  try{
+    const dl=descargas;
+    if(!dl)return;
+    const filas=[['N° Fun','Nombre','Año','Horas','Hs por jornal','Jornales','Licencia días','Hasta liquidación','Consultado']]
+      .concat(regDocs.map(r=>[+r.id||r.id,r.nombre,r.anio||'',r.horas,r.hsJornal,r.jornales,r.dias,r.hasta,r.guardado]));
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(filas),'Licencias');
+    await dl.save({filename:'licencias.xlsx',data:XLSX.write(wb,{bookType:'xlsx',type:'array'})});
+  }catch(e){}
+});
+const LS='licencias_registro_v1';
+let memo={};
+try{memo=JSON.parse(localStorage.getItem(LS)||'{}')||{};}catch(e){memo={};}
+const subs=[];
+const guardarLS=()=>{try{localStorage.setItem(LS,JSON.stringify(memo));}catch(e){}};
+const avisar=()=>{
+  const docs=Object.values(memo).sort((x,y)=>String(y.guardado||'').localeCompare(String(x.guardado||''))).map(d=>({data:()=>d}));
+  subs.forEach(f=>f({docs}));
+};
+db={
+  doc:path=>({
+    set:async d=>{memo[path]=d;guardarLS();avisar();},
+    delete:async()=>{delete memo[path];guardarLS();avisar();}
+  }),
+  collection:()=>({orderBy:()=>({onSnapshot:ok=>{subs.push(ok);avisar();}})})
+};
+// Dentro de Claude la descarga pasa por su visor; en cualquier otro sitio la hace el navegador.
+const enClaude=!!(window.claude&&window.claude.use);
+const descargas={save:async req=>{
+  if(enClaude){const dl=await window.claude.use('downloads');if(!dl)throw new Error('sin descargas');return dl.save(req);}
+  const u=URL.createObjectURL(new Blob([req.data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  const a=document.createElement('a');a.href=u;a.download=req.filename;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),10000);
+}};
+$('#reg').hidden=false;
+if(enClaude)(async()=>{try{const d=await window.claude.use('downloads');if(!d)$('#xls').hidden=true;}catch(e){$('#xls').hidden=true;}})();
+db.collection('licencias').orderBy('guardado','desc').onSnapshot(s=>{regDocs=s.docs.map(d=>d.data());pintarReg();});
+$('#impb').addEventListener('click',()=>$('#imp').click());
+$('#imp').addEventListener('change',async e=>{
+  const f=e.target.files[0];
+  if(!f)return;
+  try{
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+    const filas=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+    let n=0;
+    for(const x of filas){
+      const id=x['N° Fun'];
+      if(id===undefined||id==='')continue;
+      const r={id:String(id),nombre:x['Nombre']||'',horas:+x['Horas']||0,hsJornal:+x['Hs por jornal']||undefined,jornales:+x['Jornales']||0,dias:+x['Licencia días']||0,hasta:x['Hasta liquidación']||'',guardado:x['Consultado']||''};
+      if(x['Año'])r.anio=+x['Año'];
+      await db.doc('licencias/'+clave(r)).set(r);n++;
+    }
+    $('#regmsg').textContent='Se importaron '+n+' registros.';
+  }catch(err){$('#regmsg').textContent='No pude leer ese Excel. Usá uno descargado desde esta página.';}
+  e.target.value='';
+});
+</script>
+</body>
+</html>
+ 

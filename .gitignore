@@ -1,0 +1,5 @@
+# Datos de funcionarios: nunca al repositorio
+*.pdf
+*.xlsx
+*.xls
+*.csv
