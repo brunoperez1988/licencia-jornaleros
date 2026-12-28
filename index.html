@@ -100,7 +100,7 @@ h2{font-size:1.15rem;margin:0 0 2px}
 <label class="f">FRL (%)<input id="pfrl" type="number" step="any" value="0.1"></label>
 </div>
 <p class="priv">Los días se calculan como el 6,6 % de los jornales, con tope de 20 y redondeo hacia arriba, igual que en el Excel actual.</p>
-<p class="priv">Licencia = días × jornal, con jornal = último valor hora del PDF × horas por jornal. Salario vacacional = licencia menos montepío, FONASA y FRL. El FONASA es el mismo para todos los funcionarios. Estos parámetros se recuerdan en este navegador.</p>
+<p class="priv">Licencia = días × jornal, con jornal = último valor hora del PDF × horas por jornal. Salario vacacional = licencia menos montepío, FONASA y FRL. El FONASA de los parámetros se aplica a todos, salvo que escribas otro en un funcionario. Estos parámetros se recuerdan en este navegador.</p>
 </details>
  
 <p class="priv">El PDF se lee en tu navegador y no se sube a ningún servidor. Solo se guardan en el registro los resultados que vos elijas guardar. Hace falta conexión a internet para abrir la página.</p>
@@ -108,7 +108,7 @@ h2{font-size:1.15rem;margin:0 0 2px}
 <script>
 const $=s=>document.querySelector(s);
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-let personas=null,calc=[],db=null,regDocs=[],hjPor={},hvPor={},sel=new Set();
+let personas=null,calc=[],db=null,regDocs=[],hjPor={},hvPor={},fnPor={},sel=new Set();
 const pesos=n=>'$ '+n.toLocaleString('es-UY',{minimumFractionDigits:2,maximumFractionDigits:2}),r2=n=>Math.round(n*100)/100;
 // Último valor hora del PDF: liquidación más reciente con un código que suma horas, en el orden de los parámetros.
 function ultimoValor(p,cods){
@@ -207,18 +207,19 @@ function calcular0(){
   out.innerHTML=personas.map(p=>{
     const hj=hjPor[p.id]>0?hjPor[p.id]:hjG;
     const uv=ultimoValor(p,cods),vh=hvPor[p.id]>0?hvPor[p.id]:(uv?uv.valor:0),vj=r2(vh*hj);
+    const fnMano=p.id in fnPor,tFp=fnMano?fnPor[p.id]/100:tF;
     const anios=Object.keys(p.anios).sort().filter(a=>Object.values(p.anios[a].lineas).some(c=>cods.includes(c.cod)));
     const bloques=anios.map((a,k)=>{
       const A=p.anios[a],f=Object.values(A.lineas).filter(c=>cods.includes(c.cod)).sort((x,y)=>x.cod-y.cod);
       const mano=k===anios.length-1?man:0;
       const horas=f.reduce((t,c)=>t+c.cant,0)+mano;
       const jor=horas/hj,raw=jor*coef,dias=Math.ceil(Math.min(raw,tope)-1e-9);
-      const lic=vh?r2(dias*vj):null,dB=lic!==null?r2(lic*tB):0,dF=lic!==null?r2(lic*tF):0,dR=lic!==null?r2(lic*tR):0,sv=lic!==null?r2(lic-dB-dF-dR):null;
+      const lic=vh?r2(dias*vj):null,dB=lic!==null?r2(lic*tB):0,dF=lic!==null?r2(lic*tFp):0,dR=lic!==null?r2(lic*tR):0,sv=lic!==null?r2(lic-dB-dF-dR):null;
       const ix=calc.push({id:p.id,nombre:p.nombre,anio:+a,hsJornal:hj,horas:+horas.toFixed(2),jornales:+jor.toFixed(2),dias,hasta:A.hasta,guardado:hoy(),
-        valorHora:vh||null,valorJornal:vh?vj:null,licencia:lic,fonasa:+(tF*100).toFixed(2),salarioVac:sv})-1;
+        valorHora:vh||null,valorJornal:vh?vj:null,licencia:lic,fonasa:+(tFp*100).toFixed(2),salarioVac:sv})-1;
       const montos=lic===null?'<div class="aviso w">No encontré el valor hora en el PDF: escribilo arriba para calcular la licencia y el salario vacacional.</div>':
       `<div class="montos"><div><span>Licencia</span><b>${pesos(lic)}</b><span>${dias} ${dias===1?'día':'días'} × ${pesos(vj)}</span></div><div><span>Salario vacacional</span><b>${pesos(sv)}</b><span>Licencia − ${pesos(dB+dF+dR)} de descuentos</span></div></div>
-      <p class="calc">Jornal: ${pesos(vh)} por hora × ${fmt(hj)} horas = ${pesos(vj)}<br>Descuentos: montepío ${fmt(tB*100)} % ${pesos(dB)} · FONASA ${fmt(tF*100)} % ${pesos(dF)} · FRL ${fmt(tR*100)} % ${pesos(dR)}</p>`;
+      <p class="calc">Jornal: ${pesos(vh)} por hora × ${fmt(hj)} horas = ${pesos(vj)}<br>Descuentos: montepío ${fmt(tB*100)} % ${pesos(dB)} · FONASA ${fmt(tFp*100)} % ${pesos(dF)} · FRL ${fmt(tR*100)} % ${pesos(dR)}</p>`;
       const dif=[...A.dif].filter(([,cs])=>[...cs].some(c=>cods.includes(c))).map(([d])=>d).sort(),rep=[...A.rep].filter(d=>!dif.includes(d)).sort();
       const avisos=(rep.length?`<div class="aviso">Liquidaciones repetidas en más de un PDF, contadas una sola vez: ${rep.map(dmy).join(', ')}.</div>`:'')+(dif.length?`<div class="aviso w">Estas liquidaciones aparecen en más de un PDF con horas distintas: ${dif.map(dmy).join(', ')}. Se tomó la cantidad mayor de cada concepto; revisalas.</div>`:'');
       const filas=f.map(c=>`<tr><td>${c.cod}</td><td>${esc(c.nombre)}</td><td>${fmt(c.cant)}</td></tr>`).join('')+(mano?`<tr><td></td><td>Horas a mano</td><td>${fmt(mano)}</td></tr>`:'');
@@ -231,8 +232,9 @@ function calcular0(){
     }).join('');
     return `<section class="res"><p class="who">${esc(p.id)} · ${esc(p.nombre)}</p>
     <div class="grid" style="margin:8px 0 4px"><label class="f">Horas por jornal de este funcionario<input class="hjin" type="number" step="any" min="1" value="${hj}" data-id="${esc(p.id)}"></label>
-    <label class="f">Valor hora ($)<input class="hvin" type="number" step="any" min="0" value="${vh||''}" data-id="${esc(p.id)}"></label></div>
-    <p class="fecha">${hvPor[p.id]>0?'Valor hora escrito a mano.':uv?'Valor hora del código '+uv.cod+' en la liquidación del '+dmy(uv.fecha)+'.':'No hay valor hora en el PDF.'}</p>
+    <label class="f">Valor hora ($)<input class="hvin" type="number" step="any" min="0" value="${vh||''}" data-id="${esc(p.id)}"></label>
+    <label class="f">FONASA (%) de este funcionario<input class="fnin" type="number" step="any" min="0" value="${fnMano?fnPor[p.id]:''}" placeholder="${fmt(tF*100)} (parámetros)" data-id="${esc(p.id)}"></label></div>
+    <p class="fecha">${hvPor[p.id]>0?'Valor hora escrito a mano.':uv?'Valor hora del código '+uv.cod+' en la liquidación del '+dmy(uv.fecha)+'.':'No hay valor hora en el PDF.'} ${fnMano?'FONASA escrito a mano.':'FONASA de los parámetros.'}</p>
     ${bloques||'<div class="aviso w">No hay horas con esos códigos en las liquidaciones. Revisá los códigos en los parámetros.</div>'}</section>`;
   }).join('');
   if(db&&calc.length>1)out.insertAdjacentHTML('afterbegin','<button class="btn" type="button" id="todos">Guardar los '+calc.length+' resultados en el registro</button>');
@@ -313,10 +315,11 @@ $('#regb').addEventListener('click',async e=>{
   catch(err){b.disabled=false;b.textContent='No se pudo borrar';}
 });
 $('#out').addEventListener('change',e=>{
-  const i=e.target.closest('.hjin,.hvin');
+  const i=e.target.closest('.hjin,.hvin,.fnin');
   if(!i)return;
-  const v=parseFloat(i.value),m=i.classList.contains('hjin')?hjPor:hvPor;
-  if(v>0)m[i.dataset.id]=v;else delete m[i.dataset.id];
+  const v=parseFloat(i.value);
+  if(i.classList.contains('fnin')){if(i.value.trim()!==''&&v>=0)fnPor[i.dataset.id]=v;else delete fnPor[i.dataset.id];}
+  else{const m=i.classList.contains('hjin')?hjPor:hvPor;if(v>0)m[i.dataset.id]=v;else delete m[i.dataset.id];}
   calcular();
 });
 $('#out').addEventListener('click',async e=>{

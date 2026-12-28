@@ -14,7 +14,7 @@ Calculadora de días de licencia generados por trabajadores jornaleros, a partir
 - Jornales = horas ÷ horas por jornal (8 por defecto; se puede cambiar por funcionario).
 - Días = jornales × 0,066, con tope de 20 y redondeo hacia arriba.
 - Licencia ($) = días × jornal, con jornal = último valor hora del PDF × horas por jornal. El valor hora sale de la liquidación más reciente del funcionario, del primer código de la lista que lo tenga (30 por defecto), y se puede escribir a mano.
-- Salario vacacional ($) = licencia − montepío 15 % − FONASA − FRL 0,1 %. El FONASA es el mismo para todos (3 % por defecto).
+- Salario vacacional ($) = licencia − montepío 15 % − FONASA − FRL 0,1 %. El FONASA es 3 % por defecto (en los parámetros) y se puede escribir a mano en cada funcionario.
 - Los códigos, el coeficiente, el tope y los porcentajes de descuento se cambian en "Parámetros del cálculo". Quedan recordados en ese navegador.
 - Si una liquidación de la misma fecha aparece en más de un PDF, se cuenta una sola vez. Si las horas difieren, se toma la cantidad mayor de cada concepto y se avisa.
 
