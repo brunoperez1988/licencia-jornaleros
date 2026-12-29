@@ -10,7 +10,7 @@ Calculadora de días de licencia generados por trabajadores jornaleros, a partir
 
 ## Cómo se calcula
 
-- Suma las horas de descanso trabajado (también nocturno), horas simples, horas nocturnas y feriado trabajado. Los conceptos se reconocen por el nombre, sea cual sea el código. No suman horas extras, descanso intermedio ni feriado no trabajado.
+- Suma las horas de descanso trabajado (también nocturno), horas simples, horas nocturnas y feriado trabajado. Los conceptos se reconocen por el nombre, sea cual sea el código. No suman horas extras (tampoco abreviadas, como EXT. o H.E.), descanso intermedio, feriado no trabajado ni los códigos de "Códigos que no suman" en los parámetros (142 por defecto).
 - Jornales = horas ÷ horas por jornal (8 por defecto; se puede cambiar por funcionario).
 - Días = jornales × 0,066, con tope de 20 y redondeo hacia arriba.
 - Licencia ($) = días × jornal, con jornal = último valor hora del PDF × horas por jornal. El valor hora sale de la liquidación más reciente del funcionario, del código indicado en los parámetros (30 por defecto); si no aparece, del concepto que suma con más horas, y se puede escribir a mano.

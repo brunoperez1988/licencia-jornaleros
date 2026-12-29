@@ -94,12 +94,13 @@ h2{font-size:1.15rem;margin:0 0 2px}
 <label class="f">Días por jornal trabajado<input id="coef" type="number" step="any" value="0.066"></label>
 <label class="f">Tope de días<input id="tope" type="number" step="any" value="20"></label>
 <label class="f">Código para el valor hora<input id="vcod" type="number" step="1" value="30"></label>
+<label class="f">Códigos que no suman (separados por coma)<input id="pexc" type="text" value="142"></label>
 <label class="f">Horas a sumar a mano (último año)<input id="man" type="number" step="any" value="0"></label>
 <label class="f">Montepío (%)<input id="pbps" type="number" step="any" value="15"></label>
 <label class="f">FONASA (%)<input id="pfon" type="number" step="any" value="4.5"></label>
 <label class="f">FRL (%)<input id="pfrl" type="number" step="any" value="0.1"></label>
 </div>
-<p class="priv">Suman las horas de descanso trabajado (también nocturno), horas simples, horas nocturnas y feriado trabajado, sea cual sea el código. No suman horas extras, descanso intermedio ni feriado no trabajado. Los días se calculan como el 6,6 % de los jornales, con tope de 20 y redondeo hacia arriba, igual que en el Excel actual.</p>
+<p class="priv">Suman las horas de descanso trabajado (también nocturno), horas simples, horas nocturnas y feriado trabajado, sea cual sea el código. No suman horas extras, descanso intermedio, feriado no trabajado ni los códigos de “Códigos que no suman” (142 por defecto). Los días se calculan como el 6,6 % de los jornales, con tope de 20 y redondeo hacia arriba, igual que en el Excel actual.</p>
 <p class="priv">Licencia = días × jornal, con jornal = último valor hora del PDF × horas por jornal. El valor hora sale del código indicado arriba (30 por defecto) en la liquidación más reciente; si no aparece, del concepto que suma con más horas. Salario vacacional = licencia menos montepío, FONASA y FRL. El FONASA de los parámetros se aplica a todos, salvo que escribas otro en un funcionario. Estos parámetros se recuerdan en este navegador.</p>
 </details>
  
@@ -116,7 +117,8 @@ const pesos=n=>'$ '+n.toLocaleString('es-UY',{minimumFractionDigits:2,maximumFra
 const sinTilde=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
 function sumaHoras(nombre){
   const n=sinTilde(nombre);
-  if(/EXTRA/.test(n))return false;
+  // Nada que sea hora extra, aunque venga abreviado: EXTRA, EXTRAS, EXT., EXTR., H.E., HE.
+  if(/EXT/.test(n)||/(^|[^A-Z])H\.?\s?E\.?($|[^A-Z])/.test(n))return false;
   return /DESCANSO TRABAJADO/.test(n)||/HORAS SIMPLES/.test(n)||/HORAS NOC/.test(n)||/FERIADO TRABAJADO/.test(n);
 }
 // Conceptos con horas en los PDF cargados.
@@ -218,7 +220,8 @@ function calcular0(){
   if(!personas)return;
   const hjG=+$('#hj').value||8,coef=+$('#coef').value,tope=+$('#tope').value,man=+$('#man').value||0;
   const tB=(+$('#pbps').value||0)/100,tF=(+$('#pfon').value||0)/100,tR=(+$('#pfrl').value||0)/100;
-  const cods=encontrados().filter(c=>sumaHoras(c.nombre)).map(c=>c.cod);
+  const fuera=$('#pexc').value.split(/[,;\s]+/).filter(Boolean).map(Number);
+  const cods=encontrados().filter(c=>sumaHoras(c.nombre)&&!fuera.includes(c.cod)).map(c=>c.cod);
   const out=$('#out');
   if(!personas.length){out.innerHTML='<p class="err">No encontré liquidaciones por funcionario en este PDF. Revisá que sea el reporte de liquidación por funcionario del histórico.</p>';return;}
   calc=[];
