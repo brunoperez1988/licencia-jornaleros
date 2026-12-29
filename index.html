@@ -93,14 +93,14 @@ h2{font-size:1.15rem;margin:0 0 2px}
 <label class="f">Horas por jornal (por defecto)<input id="hj" type="number" step="any" value="8"></label>
 <label class="f">Días por jornal trabajado<input id="coef" type="number" step="any" value="0.066"></label>
 <label class="f">Tope de días<input id="tope" type="number" step="any" value="20"></label>
-<label class="f">Códigos de concepto que suman horas<input id="cods" type="text" value="30, 454, 455"></label>
+<label class="f">Código para el valor hora<input id="vcod" type="number" step="1" value="30"></label>
 <label class="f">Horas a sumar a mano (último año)<input id="man" type="number" step="any" value="0"></label>
 <label class="f">Montepío (%)<input id="pbps" type="number" step="any" value="15"></label>
-<label class="f">FONASA (%)<input id="pfon" type="number" step="any" value="3"></label>
+<label class="f">FONASA (%)<input id="pfon" type="number" step="any" value="4.5"></label>
 <label class="f">FRL (%)<input id="pfrl" type="number" step="any" value="0.1"></label>
 </div>
-<p class="priv">Los días se calculan como el 6,6 % de los jornales, con tope de 20 y redondeo hacia arriba, igual que en el Excel actual.</p>
-<p class="priv">Licencia = días × jornal, con jornal = último valor hora del PDF × horas por jornal. Salario vacacional = licencia menos montepío, FONASA y FRL. El FONASA de los parámetros se aplica a todos, salvo que escribas otro en un funcionario. Estos parámetros se recuerdan en este navegador.</p>
+<p class="priv">Suman las horas de descanso trabajado (también nocturno), horas simples, horas nocturnas y feriado trabajado, sea cual sea el código. No suman horas extras, descanso intermedio ni feriado no trabajado. Los días se calculan como el 6,6 % de los jornales, con tope de 20 y redondeo hacia arriba, igual que en el Excel actual.</p>
+<p class="priv">Licencia = días × jornal, con jornal = último valor hora del PDF × horas por jornal. El valor hora sale del código indicado arriba (30 por defecto) en la liquidación más reciente; si no aparece, del concepto que suma con más horas. Salario vacacional = licencia menos montepío, FONASA y FRL. El FONASA de los parámetros se aplica a todos, salvo que escribas otro en un funcionario. Estos parámetros se recuerdan en este navegador.</p>
 </details>
  
 <p class="priv">El PDF se lee en tu navegador y no se sube a ningún servidor. Solo se guardan en el registro los resultados que vos elijas guardar. Hace falta conexión a internet para abrir la página.</p>
@@ -111,10 +111,29 @@ pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/p
 let personas=null,calc=[],db=null,regDocs=[],hjPor={},hvPor={},fnPor={},sel=new Set();
 const pesos=n=>'$ '+n.toLocaleString('es-UY',{minimumFractionDigits:2,maximumFractionDigits:2}),r2=n=>Math.round(n*100)/100;
 // Último valor hora del PDF: liquidación más reciente con un código que suma horas, en el orden de los parámetros.
+// Conceptos que suman horas: se reconocen por el nombre, sea cual sea el código.
+// Descanso trabajado (también nocturno), horas simples, horas nocturnas y feriado trabajado. Nunca horas extras.
+const sinTilde=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+function sumaHoras(nombre){
+  const n=sinTilde(nombre);
+  if(/EXTRA/.test(n))return false;
+  return /DESCANSO TRABAJADO/.test(n)||/HORAS SIMPLES/.test(n)||/HORAS NOC/.test(n)||/FERIADO TRABAJADO/.test(n);
+}
+// Conceptos con horas en los PDF cargados.
+function encontrados(){
+  const m=new Map();
+  for(const p of personas||[])for(const a in p.anios)for(const c of Object.values(p.anios[a].lineas))if(!m.has(c.cod))m.set(c.cod,c);
+  return [...m.values()];
+}
 function ultimoValor(p,cods){
   const liqs=[];for(const a in p.anios)for(const f in p.anios[a].liq)liqs.push([f,p.anios[a].liq[f]]);
   liqs.sort((x,y)=>y[0].localeCompare(x[0]));
-  for(const [f,Q] of liqs)for(const c of cods)if(Q[c]&&Q[c].valor>0)return{valor:Q[c].valor,cod:c,fecha:f};
+  const pref=+$('#vcod').value;
+  if(pref)for(const [f,Q] of liqs)if(Q[pref]&&Q[pref].valor>0)return{valor:Q[pref].valor,cod:pref,fecha:f};
+  for(const [f,Q] of liqs){
+    const v=cods.map(c=>Q[c]).filter(x=>x&&x.valor>0).sort((x,y)=>y.cant-x.cant)[0];
+    if(v)return{valor:v.valor,cod:v.cod,fecha:f};
+  }
   return null;
 }
 const fmt=(n,d=2)=>n.toLocaleString('es-UY',{maximumFractionDigits:d});
@@ -199,7 +218,7 @@ function calcular0(){
   if(!personas)return;
   const hjG=+$('#hj').value||8,coef=+$('#coef').value,tope=+$('#tope').value,man=+$('#man').value||0;
   const tB=(+$('#pbps').value||0)/100,tF=(+$('#pfon').value||0)/100,tR=(+$('#pfrl').value||0)/100;
-  const cods=$('#cods').value.split(/[,\s]+/).filter(Boolean).map(Number);
+  const cods=encontrados().filter(c=>sumaHoras(c.nombre)).map(c=>c.cod);
   const out=$('#out');
   if(!personas.length){out.innerHTML='<p class="err">No encontré liquidaciones por funcionario en este PDF. Revisá que sea el reporte de liquidación por funcionario del histórico.</p>';return;}
   calc=[];
@@ -235,7 +254,7 @@ function calcular0(){
     <label class="f">Valor hora ($)<input class="hvin" type="number" step="any" min="0" value="${vh||''}" data-id="${esc(p.id)}"></label>
     <label class="f">FONASA (%) de este funcionario<input class="fnin" type="number" step="any" min="0" value="${fnMano?fnPor[p.id]:''}" placeholder="${fmt(tF*100)} (parámetros)" data-id="${esc(p.id)}"></label></div>
     <p class="fecha">${hvPor[p.id]>0?'Valor hora escrito a mano.':uv?'Valor hora del código '+uv.cod+' en la liquidación del '+dmy(uv.fecha)+'.':'No hay valor hora en el PDF.'} ${fnMano?'FONASA escrito a mano.':'FONASA de los parámetros.'}</p>
-    ${bloques||'<div class="aviso w">No hay horas con esos códigos en las liquidaciones. Revisá los códigos en los parámetros.</div>'}</section>`;
+    ${bloques||'<div class="aviso w">No hay horas de descanso trabajado, horas simples, horas nocturnas ni feriado trabajado en las liquidaciones.</div>'}</section>`;
   }).join('');
   if(db&&calc.length>1)out.insertAdjacentHTML('afterbegin','<button class="btn" type="button" id="todos">Guardar los '+calc.length+' resultados en el registro</button>');
 }
@@ -251,8 +270,9 @@ const d=$('#drop');
 ['dragover','dragenter'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.add('on')}));
 ['dragleave','drop'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.remove('on')}));
 d.addEventListener('drop',e=>cargar(e.dataTransfer.files));
-const LSP='licencias_parametros_v1';
-try{const g=JSON.parse(localStorage.getItem(LSP)||'{}')||{};for(const k in g){const i=document.getElementById(k);if(i&&i.closest('details'))i.value=g[k];}}catch(e){}
+// v2: el FONASA precargado pasó a 4,5 %. De lo guardado antes se conserva todo menos el FONASA.
+const LSP='licencias_parametros_v2';
+try{let g=JSON.parse(localStorage.getItem(LSP)||'null');if(!g){g=JSON.parse(localStorage.getItem('licencias_parametros_v1')||'{}')||{};delete g.pfon;}for(const k in g){const i=document.getElementById(k);if(i&&i.closest('details'))i.value=g[k];}}catch(e){}
 document.querySelectorAll('details input').forEach(i=>i.addEventListener('input',()=>{
   try{const g={};document.querySelectorAll('details input').forEach(x=>g[x.id]=x.value);localStorage.setItem(LSP,JSON.stringify(g));}catch(e){}
   calcular();
