@@ -96,7 +96,7 @@ h2{font-size:1.15rem;margin:0 0 2px}
 <label class="f">Código para el valor hora<input id="vcod" type="number" step="1" value="30"></label>
 <label class="f">Horas a sumar a mano (último año)<input id="man" type="number" step="any" value="0"></label>
 <label class="f">Montepío (%)<input id="pbps" type="number" step="any" value="15"></label>
-<label class="f">FONASA (%)<input id="pfon" type="number" step="any" value="3"></label>
+<label class="f">FONASA (%)<input id="pfon" type="number" step="any" value="4.5"></label>
 <label class="f">FRL (%)<input id="pfrl" type="number" step="any" value="0.1"></label>
 </div>
 <p class="priv">Suman las horas de descanso trabajado (también nocturno), horas simples, horas nocturnas y feriado trabajado, sea cual sea el código. No suman horas extras, descanso intermedio ni feriado no trabajado. Los días se calculan como el 6,6 % de los jornales, con tope de 20 y redondeo hacia arriba, igual que en el Excel actual.</p>
@@ -270,8 +270,9 @@ const d=$('#drop');
 ['dragover','dragenter'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.add('on')}));
 ['dragleave','drop'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.remove('on')}));
 d.addEventListener('drop',e=>cargar(e.dataTransfer.files));
-const LSP='licencias_parametros_v1';
-try{const g=JSON.parse(localStorage.getItem(LSP)||'{}')||{};for(const k in g){const i=document.getElementById(k);if(i&&i.closest('details'))i.value=g[k];}}catch(e){}
+// v2: el FONASA precargado pasó a 4,5 %. De lo guardado antes se conserva todo menos el FONASA.
+const LSP='licencias_parametros_v2';
+try{let g=JSON.parse(localStorage.getItem(LSP)||'null');if(!g){g=JSON.parse(localStorage.getItem('licencias_parametros_v1')||'{}')||{};delete g.pfon;}for(const k in g){const i=document.getElementById(k);if(i&&i.closest('details'))i.value=g[k];}}catch(e){}
 document.querySelectorAll('details input').forEach(i=>i.addEventListener('input',()=>{
   try{const g={};document.querySelectorAll('details input').forEach(x=>g[x.id]=x.value);localStorage.setItem(LSP,JSON.stringify(g));}catch(e){}
   calcular();
